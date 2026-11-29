@@ -532,7 +532,7 @@ def create_app() -> FastAPI:
                 content={"error": {"code": error.code,
                                    "message": error.message}},
             )
-        if len(request.text) > summarize_mod.MAX_INPUT_CHARS:
+        if len(request.text) > summarize_mod.max_input_chars():
             error = InputTooLongError()
             return JSONResponse(
                 status_code=error.status,
@@ -602,7 +602,7 @@ def create_app() -> FastAPI:
                 content={"error": {"code": error.code,
                                    "message": error.message}},
             )
-        if len(request.text) > summarize_mod.MAX_INPUT_CHARS:
+        if len(request.text) > summarize_mod.max_input_chars():
             error = InputTooLongError()
             return JSONResponse(
                 status_code=error.status,

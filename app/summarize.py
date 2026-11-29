@@ -31,9 +31,11 @@ from app.providers import Provider
 # summary (design decision 10, "Output cap sizing").
 MAX_OUTPUT_TOKENS = 16384
 
-# Input cap in characters (≈25k tokens): above it the request is rejected
-# with INPUT_TOO_LONG rather than risking an opaque provider 400 (design 10).
-MAX_INPUT_CHARS = 100_000
+# Default input cap in characters (≈50k tokens): above it the request is
+# rejected with INPUT_TOO_LONG rather than risking an opaque provider 400
+# (design 10). Overridable per request via SUMMARY_MAX_CHARS, mirroring the
+# SUMMARY_TIMEOUT pattern below.
+DEFAULT_MAX_INPUT_CHARS = 200_000
 
 # Backend-call timeout in seconds (connect + read); the 300 s default is
 # sized for slower local inference hardware, overridable via SUMMARY_TIMEOUT
@@ -113,6 +115,24 @@ def summary_timeout() -> float:
         return float(raw) if raw is not None else DEFAULT_SUMMARY_TIMEOUT
     except ValueError:
         return DEFAULT_SUMMARY_TIMEOUT
+
+
+def max_input_chars() -> int:
+    """Resolve the input character cap at call time (design decision 10).
+
+    ``SUMMARY_MAX_CHARS`` is read per call (same style as the timeout, no
+    caching); a missing variable, a non-numeric value, or a value below 1
+    falls back to :data:`DEFAULT_MAX_INPUT_CHARS` (a non-positive cap would
+    reject every request, so it is treated as invalid).
+    """
+    raw = os.environ.get("SUMMARY_MAX_CHARS")
+    if raw is None:
+        return DEFAULT_MAX_INPUT_CHARS
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_MAX_INPUT_CHARS
+    return value if value >= 1 else DEFAULT_MAX_INPUT_CHARS
 
 
 def _call_chat_completions(

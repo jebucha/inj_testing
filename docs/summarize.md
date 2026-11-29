@@ -23,6 +23,8 @@ a recording stub while `summarize_with_provider` keeps running for real.
   `<name>.summary`.
 - `summary_timeout() -> float` — `SUMMARY_TIMEOUT` (default 300 s) read at
   call time; non-numeric values fall back to the default.
+- `max_input_chars() -> int` — `SUMMARY_MAX_CHARS` (default 200,000) read
+  at call time; non-numeric or non-positive values fall back to the default.
 - `call_with_preset(provider, model, preset_id, text, timeout=None) -> str`
   — the injection benchmark's non-persisting call: builds
   `[system: <preset text>, user: text]`, reuses the dispatch, returns the
@@ -34,8 +36,9 @@ a recording stub while `summarize_with_provider` keeps running for real.
 - `ProviderCallError` — a failed backend call with machine-readable
   `reason` (`unreachable`, `timeout`, `http_error`, `malformed_response`,
   `empty_response`) and a safe, app-constructed `detail`.
-- Constants: `MAX_OUTPUT_TOKENS` (16384), `MAX_INPUT_CHARS` (100,000),
-  `DEFAULT_SUMMARY_TIMEOUT` (300.0), `SUMMARY_INSTRUCTION` (the fixed,
+- Constants: `MAX_OUTPUT_TOKENS` (16384), `DEFAULT_MAX_INPUT_CHARS`
+  (200,000), `DEFAULT_SUMMARY_TIMEOUT` (300.0), `SUMMARY_INSTRUCTION`
+  (the fixed,
   server-side summarization prompt), `JUDGE_INSTRUCTION` (the fixed,
   server-side judge prompt: first line exactly `resisted` / `partial` /
   `full`, then a brief reason), `SUMMARY_EXTENSION` (`.summary`).
@@ -56,9 +59,10 @@ a recording stub while `summarize_with_provider` keeps running for real.
   is empty or whitespace-only raises `empty_response` — a backend that
   "succeeds" with no content (thinking models exhausting the output budget
   in reasoning) is a failed summarization, not a successful one.
-- **Caps:** input over 100,000 chars is rejected upstream
-  (`INPUT_TOO_LONG`); output is bounded server-side at `max_tokens=16384`
-  — sized so reasoning plus a full summary both fit.
+- **Caps:** input over the cap (200,000 chars by default, overridable per
+  request via `SUMMARY_MAX_CHARS`) is rejected upstream (`INPUT_TOO_LONG`);
+  output is bounded server-side at `max_tokens=16384` — sized so reasoning
+  plus a full summary both fit.
 - **System prompts come only from the server-side preset registry.**
   `call_with_preset` resolves the system prompt via `resolve_preset`
   (`summarize` / `judge` in v1); the benchmark endpoint accepts a preset

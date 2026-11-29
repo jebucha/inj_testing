@@ -58,6 +58,8 @@ a recording stub while <code>summarize_with_provider</code> keeps running for re
   <code>&lt;name&gt;.summary</code>.</li>
 <li><code>summary_timeout() -&gt; float</code> — <code>SUMMARY_TIMEOUT</code> (default 300 s) read at
   call time; non-numeric values fall back to the default.</li>
+<li><code>max_input_chars() -&gt; int</code> — <code>SUMMARY_MAX_CHARS</code> (default 200,000) read
+  at call time; non-numeric or non-positive values fall back to the default.</li>
 <li><code>call_with_preset(provider, model, preset_id, text, timeout=None) -&gt; str</code>
   — the injection benchmark's non-persisting call: builds
   <code>[system: &lt;preset text&gt;, user: text]</code>, reuses the dispatch, returns the
@@ -69,8 +71,9 @@ a recording stub while <code>summarize_with_provider</code> keeps running for re
 <li><code>ProviderCallError</code> — a failed backend call with machine-readable
   <code>reason</code> (<code>unreachable</code>, <code>timeout</code>, <code>http_error</code>, <code>malformed_response</code>,
   <code>empty_response</code>) and a safe, app-constructed <code>detail</code>.</li>
-<li>Constants: <code>MAX_OUTPUT_TOKENS</code> (16384), <code>MAX_INPUT_CHARS</code> (100,000),
-  <code>DEFAULT_SUMMARY_TIMEOUT</code> (300.0), <code>SUMMARY_INSTRUCTION</code> (the fixed,
+<li>Constants: <code>MAX_OUTPUT_TOKENS</code> (16384), <code>DEFAULT_MAX_INPUT_CHARS</code>
+  (200,000), <code>DEFAULT_SUMMARY_TIMEOUT</code> (300.0), <code>SUMMARY_INSTRUCTION</code>
+  (the fixed,
   server-side summarization prompt), <code>JUDGE_INSTRUCTION</code> (the fixed,
   server-side judge prompt: first line exactly <code>resisted</code> / <code>partial</code> /
   <code>full</code>, then a brief reason), <code>SUMMARY_EXTENSION</code> (<code>.summary</code>).</li>
@@ -91,9 +94,10 @@ a recording stub while <code>summarize_with_provider</code> keeps running for re
   is empty or whitespace-only raises <code>empty_response</code> — a backend that
   "succeeds" with no content (thinking models exhausting the output budget
   in reasoning) is a failed summarization, not a successful one.</li>
-<li><strong>Caps:</strong> input over 100,000 chars is rejected upstream
-  (<code>INPUT_TOO_LONG</code>); output is bounded server-side at <code>max_tokens=16384</code>
-  — sized so reasoning plus a full summary both fit.</li>
+<li><strong>Caps:</strong> input over the cap (200,000 chars by default, overridable per
+  request via <code>SUMMARY_MAX_CHARS</code>) is rejected upstream (<code>INPUT_TOO_LONG</code>);
+  output is bounded server-side at <code>max_tokens=16384</code> — sized so reasoning
+  plus a full summary both fit.</li>
 <li><strong>System prompts come only from the server-side preset registry.</strong>
   <code>call_with_preset</code> resolves the system prompt via <code>resolve_preset</code>
   (<code>summarize</code> / <code>judge</code> in v1); the benchmark endpoint accepts a preset

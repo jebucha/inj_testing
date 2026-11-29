@@ -63,7 +63,7 @@
     PROVIDER_ERROR:
       "The summarization backend failed — it may be down or overloaded. Please try again.",
     INPUT_TOO_LONG:
-      "This transcript is too long to summarize (over 100,000 characters).",
+      "This transcript is too long to summarize (it exceeds the configured length limit).",
     INVALID_MODEL:
       "That model id is not valid — it must be 1 to 200 characters without control characters, and each provider holds at most 50 added models.",
     MODEL_NOT_REMOVABLE:

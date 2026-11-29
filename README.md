@@ -235,6 +235,7 @@ re-read on every request, so edits take effect without a restart. Shape:
 | --- | --- | --- | --- |
 | `PROVIDERS_CONFIG` | the app (inside the container) | `providers.json` in the working directory (`/app/providers.json` in the image) | path to the provider config file |
 | `SUMMARY_TIMEOUT` | the app | `300` | backend-call timeout in seconds (connect + read), the default is sized for slower local inference hardware; lower it for fast backends or raise it further if needed |
+| `SUMMARY_MAX_CHARS` | the app | `200000` | input character cap for summarization (and the preset `llm-call`), read per request; non-numeric or non-positive values fall back to the default. As with every environment value in a container, changing it requires a recreate (`docker compose up -d`), not just a restart |
 
 With compose, the host-side config path is overridable through the
 uncommitted `.env` file: `PROVIDERS_CONFIG=/etc/inj-testing/providers.json`
@@ -266,8 +267,9 @@ transcript fetch chain (it is not subject to the single-flight `BUSY`
 limit), but at most 2 summarization backend calls run concurrently —
 extra requests wait for a free slot in a dedicated thread pool, so slow
 models cannot starve the other endpoints. The transcript must be at most
-100,000 characters (`INPUT_TOO_LONG`
-above that) and the output is bounded to 16384 tokens; if the model's context
+200,000 characters by default (`INPUT_TOO_LONG`
+above that; the cap is overridable per request via the `SUMMARY_MAX_CHARS`
+environment variable) and the output is bounded to 16384 tokens; if the model's context
 window is smaller than the transcript, the backend's HTTP error surfaces as
 `PROVIDER_ERROR`. A successful summary is saved as `<name>.summary` next to
 the transcript (best-effort — a save failure only logs
@@ -331,7 +333,8 @@ longer in the config (reload the page after a config edit).
 HTTP error, sent a malformed response, or returned empty content (a thinking
 model can spend its whole output budget reasoning and produce nothing); please
 try again.
-`INPUT_TOO_LONG` 400 — the transcript exceeds the 100,000-character cap.
+`INPUT_TOO_LONG` 400 — the transcript exceeds the input cap (200,000
+characters by default, overridable via `SUMMARY_MAX_CHARS`).
 `INVALID_MODEL` 400 — a model id entered in the model-management section
 violates the id rules (1–200 characters, no control characters, at most 50
 added models per provider).

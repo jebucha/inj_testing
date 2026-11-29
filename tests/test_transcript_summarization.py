@@ -7,7 +7,9 @@ unit-tested against tmp_path with a mocked HTTP layer.
 
 import io
 import json
+import re
 import time
+from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
@@ -788,11 +790,13 @@ def test_invalid_name_rejected(api):
     assert api["dispatch"].calls == []
 
 
-def test_overlong_text_rejected(api):
+def test_overlong_text_rejected(api, monkeypatch):
     """T-TRANSCRIPT-SUMMARIZATION-014"""
+    monkeypatch.delenv("SUMMARY_MAX_CHARS", raising=False)
+
     # over the cap: rejected without a backend call...
     response = api["client"].post(
-        "/api/summarize", json=_valid_body(text="x" * (summarize_mod.MAX_INPUT_CHARS + 1))
+        "/api/summarize", json=_valid_body(text="x" * (summarize_mod.DEFAULT_MAX_INPUT_CHARS + 1))
     )
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "INPUT_TOO_LONG"
@@ -800,10 +804,98 @@ def test_overlong_text_rejected(api):
 
     # exactly at the cap: not rejected
     response = api["client"].post(
-        "/api/summarize", json=_valid_body(text="x" * summarize_mod.MAX_INPUT_CHARS)
+        "/api/summarize", json=_valid_body(text="x" * summarize_mod.DEFAULT_MAX_INPUT_CHARS)
     )
     assert response.status_code == 200
     assert len(api["dispatch"].calls) == 1
+
+
+def test_input_cap_from_environment(api, monkeypatch):
+    """T-TRANSCRIPT-SUMMARIZATION-066"""
+    # a lowered cap read per request: text above it (but far below the
+    # default) is rejected without a backend call, text at/below it is not
+    monkeypatch.setenv("SUMMARY_MAX_CHARS", "100")
+
+    response = api["client"].post(
+        "/api/summarize", json=_valid_body(text="x" * 150)
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INPUT_TOO_LONG"
+    assert api["dispatch"].calls == []
+
+    response = api["client"].post(
+        "/api/summarize", json=_valid_body(text="x" * 100)
+    )
+    assert response.status_code == 200
+    assert len(api["dispatch"].calls) == 1
+
+
+def test_input_cap_invalid_env_falls_back(api, monkeypatch):
+    """T-TRANSCRIPT-SUMMARIZATION-067"""
+    # non-numeric and non-positive values are treated as invalid and the
+    # default 200,000 cap applies: over it rejects, exactly at it accepts
+    for invalid in ("nope", "-5", "0", "3.5"):
+        monkeypatch.setenv("SUMMARY_MAX_CHARS", invalid)
+        api["dispatch"].reset()
+
+        response = api["client"].post(
+            "/api/summarize",
+            json=_valid_body(text="x" * (summarize_mod.DEFAULT_MAX_INPUT_CHARS + 1)),
+        )
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == "INPUT_TOO_LONG"
+        assert api["dispatch"].calls == []
+
+        response = api["client"].post(
+            "/api/summarize",
+            json=_valid_body(text="x" * summarize_mod.DEFAULT_MAX_INPUT_CHARS),
+        )
+        assert response.status_code == 200
+        assert len(api["dispatch"].calls) == 1
+
+
+def test_input_too_long_message_omits_count(api, monkeypatch):
+    """T-TRANSCRIPT-SUMMARIZATION-068"""
+    monkeypatch.delenv("SUMMARY_MAX_CHARS", raising=False)
+
+    response = api["client"].post(
+        "/api/summarize",
+        json=_valid_body(text="x" * (summarize_mod.DEFAULT_MAX_INPUT_CHARS + 1)),
+    )
+
+    assert response.status_code == 400
+    message = response.json()["error"]["message"]
+    # the message states the transcript exceeds the configured limit and
+    # carries no character count (no digits anywhere in it)
+    assert message == (
+        "This transcript is too long to summarize "
+        "(it exceeds the configured length limit)."
+    )
+    assert not any(ch.isdigit() for ch in message)
+
+
+def test_input_too_long_message_matches_ui_mirror(api, monkeypatch):
+    """Supplementary: the user-visible copy in app/static/app.js is the one
+    messageFor() displays, so it must match the server-side message exactly."""
+    monkeypatch.delenv("SUMMARY_MAX_CHARS", raising=False)
+
+    response = api["client"].post(
+        "/api/summarize",
+        json=_valid_body(text="x" * (summarize_mod.DEFAULT_MAX_INPUT_CHARS + 1)),
+    )
+    assert response.status_code == 400
+    message = response.json()["error"]["message"]
+
+    app_js = (
+        Path(__file__).resolve().parent.parent / "app" / "static" / "app.js"
+    ).read_text(encoding="utf-8")
+    mirror = re.search(
+        r'^\s*INPUT_TOO_LONG:\s*\n?\s*"((?:[^"\\]|\\.)*)",\s*$',
+        app_js,
+        re.MULTILINE,
+    )
+    assert mirror is not None, "INPUT_TOO_LONG missing from app.js ERROR_MESSAGES"
+    assert mirror.group(1) == message
 
 
 def test_not_configured_returns_503(api):

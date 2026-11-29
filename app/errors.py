@@ -121,7 +121,7 @@ class InputTooLongError(TranscriptError):
 
     @property
     def default_message(self) -> str:
-        return "This transcript is too long to summarize (over 100,000 characters)."
+        return "This transcript is too long to summarize (it exceeds the configured length limit)."
 
 
 class InvalidModelError(TranscriptError):

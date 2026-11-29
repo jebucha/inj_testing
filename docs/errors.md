@@ -26,7 +26,7 @@ catch `TranscriptError` and map it to the JSON envelope
 | `InvalidDifficultyError` | `INVALID_DIFFICULTY` | 400 | benchmark dataset difficulty not one of `easy`/`medium`/`hard` |
 | `DatasetMissingError` | `DATASET_MISSING` | 404 | the benchmark dataset is absent/unreadable, or has no entries for that difficulty |
 | `ProviderError` | `PROVIDER_ERROR` | 502 | the summarization backend failed |
-| `InputTooLongError` | `INPUT_TOO_LONG` | 400 | transcript over the 100,000-character cap |
+| `InputTooLongError` | `INPUT_TOO_LONG` | 400 | transcript over the input cap (200,000 chars by default, overridable via `SUMMARY_MAX_CHARS`) |
 | `InvalidModelError` | `INVALID_MODEL` | 400 | model id violates the id rules (length, control chars) or the 50-addition cap |
 | `ModelNotRemovableError` | `MODEL_NOT_REMOVABLE` | 400 | the model comes from the config file, not the overlay |
 

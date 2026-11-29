@@ -177,10 +177,12 @@ def test_unknown_preset_rejected_before_backend(api):
     assert api["dispatch"].calls == []
 
 
-def test_local_rejections_made_without_backend_call(api):
+def test_local_rejections_made_without_backend_call(api, monkeypatch):
     """The analogous not-configured / invalid-provider / overlong rejections,
     each asserted with no backend call made (the rejection order after an
     invalid preset)."""
+    monkeypatch.delenv("SUMMARY_MAX_CHARS", raising=False)
+
     # not configured: a valid preset but an empty config
     api["config_file"].unlink()
     response = api["client"].post("/api/llm-call", json=_valid_body())
@@ -203,7 +205,7 @@ def test_local_rejections_made_without_backend_call(api):
     # provider/model are valid, so the length check is the failing step)
     response = api["client"].post(
         "/api/llm-call",
-        json=_valid_body(text="x" * (summarize_mod.MAX_INPUT_CHARS + 1)),
+        json=_valid_body(text="x" * (summarize_mod.DEFAULT_MAX_INPUT_CHARS + 1)),
     )
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "INPUT_TOO_LONG"
@@ -211,7 +213,29 @@ def test_local_rejections_made_without_backend_call(api):
 
     # at the cap the call goes through
     response = api["client"].post(
-        "/api/llm-call", json=_valid_body(text="x" * summarize_mod.MAX_INPUT_CHARS)
+        "/api/llm-call",
+        json=_valid_body(text="x" * summarize_mod.DEFAULT_MAX_INPUT_CHARS),
+    )
+    assert response.status_code == 200
+    assert len(api["dispatch"].calls) == 1
+
+
+def test_llm_call_input_cap_from_environment(api, monkeypatch):
+    """Supplementary: the shared cap on /api/llm-call honors SUMMARY_MAX_CHARS
+    (lowered bound rejects, at/below it is accepted, no backend call on reject)."""
+    monkeypatch.setenv("SUMMARY_MAX_CHARS", "100")
+
+    # overlong at the lowered bound: rejected without a backend call
+    response = api["client"].post(
+        "/api/llm-call", json=_valid_body(text="x" * 150)
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INPUT_TOO_LONG"
+    assert api["dispatch"].calls == []
+
+    # at/below the bound: the call goes through
+    response = api["client"].post(
+        "/api/llm-call", json=_valid_body(text="x" * 100)
     )
     assert response.status_code == 200
     assert len(api["dispatch"].calls) == 1
