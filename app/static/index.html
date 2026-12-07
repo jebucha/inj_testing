@@ -17,13 +17,14 @@
           <option value="dark">Dark</option>
         </select>
         <button id="logs-toggle" class="btn btn-quiet" type="button">Show logs</button>
+        <button id="nav-toggle" class="btn btn-quiet" type="button" aria-controls="app-nav" aria-expanded="true">Hide navigation</button>
       </div>
     </div>
     <pre id="log-panel" class="log-panel" hidden tabindex="0" aria-label="Server log"></pre>
   </header>
 
   <div class="app-body">
-    <nav class="app-nav" aria-label="Views">
+    <nav id="app-nav" class="app-nav" aria-label="Views">
       <button id="nav-transcripts" class="nav-item active" type="button"
               aria-current="page">Transcripts</button>
       <button id="nav-docs" class="nav-item" type="button">Docs</button>

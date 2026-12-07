@@ -1,5 +1,5 @@
-"""E2E tests for the Docs view and application view navigation
-(T-WEB-INTERFACE-019 .. 026, 032).
+"""E2E tests for the Docs view, application view navigation, and the
+navigation visibility toggle (T-WEB-INTERFACE-019 .. 026, 032 .. 038).
 
 A real uvicorn instance of the app runs in-process (thread) with the upstream
 fetch chain stubbed for determinism — no real YouTube traffic. The running
@@ -490,5 +490,100 @@ def test_docs_view_follows_app_theme(browser, server, fresh_transcript_dir):
         )
         assert _docs_frame_theme_attr(page) is None
         assert _docs_frame_bg(page) == DOCS_DARK_BG
+    finally:
+        context.close()
+
+
+# --- T-WEB-INTERFACE-033 .. 038: navigation visibility toggle -------------------
+# The header's #nav-toggle button hides/re-shows the left-pane navigation
+# (#app-nav); the state is not persisted (add-nav-toggle design D4).
+
+
+def test_nav_toggle_hides_nav(page, server):
+    """T-WEB-INTERFACE-033"""
+    page.click("#nav-toggle")
+
+    # the navigation is no longer visible...
+    assert page.locator("#app-nav").is_hidden()
+    # ...the main pane spans the full viewport width (the freed column)...
+    main_box = page.locator(".app-main").bounding_box()
+    assert main_box is not None
+    assert main_box["x"] == pytest.approx(0, abs=1)
+    assert main_box["width"] == pytest.approx(page.viewport_size["width"], abs=2)
+    # ...and the toggle now offers to re-show it.
+    assert page.locator("#nav-toggle").inner_text() == "Show navigation"
+    assert page.locator("#nav-toggle").get_attribute("aria-expanded") == "false"
+
+
+def test_nav_toggle_shows_nav(page, server):
+    """T-WEB-INTERFACE-034"""
+    page.click("#nav-toggle")
+    page.click("#nav-toggle")
+
+    # the navigation is visible again, with both items...
+    assert page.locator("#app-nav").is_visible()
+    assert page.locator("#nav-transcripts").is_visible()
+    assert page.locator("#nav-docs").is_visible()
+    # ...the main pane shares the width with it again...
+    main_box = page.locator(".app-main").bounding_box()
+    assert main_box is not None
+    assert main_box["x"] > 0
+    assert main_box["width"] < page.viewport_size["width"]
+    # ...and the toggle label is back to the hiding offer.
+    assert page.locator("#nav-toggle").inner_text() == "Hide navigation"
+    assert page.locator("#nav-toggle").get_attribute("aria-expanded") == "true"
+
+
+def test_nav_toggle_keeps_active_view(page, server):
+    """T-WEB-INTERFACE-035"""
+    page.click("#nav-docs")
+    assert page.locator("#view-docs").is_visible()
+
+    page.click("#nav-toggle")
+
+    # hiding the navigation switches no view: the Docs content stays
+    # displayed and the active marker is unchanged
+    assert page.locator("#view-docs").is_visible()
+    assert page.locator("#view-transcripts").is_hidden()
+    assert page.locator("#docs-frame").is_visible()
+    assert page.locator("#nav-docs").get_attribute("aria-current") == "page"
+
+
+def test_nav_visible_by_default(page, server):
+    """T-WEB-INTERFACE-036"""
+    assert page.locator("#app-nav").is_visible()
+    assert page.locator("#nav-transcripts").is_visible()
+    assert page.locator("#nav-docs").is_visible()
+    assert page.locator("#nav-toggle").inner_text() == "Hide navigation"
+    assert page.locator("#nav-toggle").get_attribute("aria-controls") == "app-nav"
+    assert page.locator("#nav-toggle").get_attribute("aria-expanded") == "true"
+
+
+def test_nav_toggle_not_persisted(page, server):
+    """T-WEB-INTERFACE-037"""
+    page.click("#nav-toggle")
+    assert page.locator("#app-nav").is_hidden()
+
+    page.reload()
+
+    # the navigation is visible again on load: the state lives only in the
+    # DOM (design D4)
+    assert page.locator("#app-nav").is_visible()
+    assert page.locator("#nav-toggle").inner_text() == "Hide navigation"
+
+
+def test_nav_toggle_narrow_viewport(browser, server):
+    """T-WEB-INTERFACE-038"""
+    context = browser.new_context(viewport={"width": 420, "height": 640})
+    narrow_page = context.new_page()
+    narrow_page.goto(server["localhost_base"] + "/")
+    try:
+        # at the narrow breakpoint the navigation is a horizontal row...
+        assert narrow_page.locator("#app-nav").is_visible()
+        narrow_page.click("#nav-toggle")
+        # ...and the same toggle hides it, with no horizontal overflow
+        # (document-wide sweep, as T-WEB-INTERFACE-024)
+        assert narrow_page.locator("#app-nav").is_hidden()
+        _assert_no_horizontal_overflow(narrow_page)
     finally:
         context.close()

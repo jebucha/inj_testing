@@ -3,12 +3,12 @@
 ## Purpose
 
 The entire frontend behavior, in one vanilla-JS IIFE with `"use strict"`:
-view navigation (Transcripts / Docs), fetch flow and result display,
-copy/download, the saved-transcripts list, summarization, the prompt-injection
-benchmark, the live log viewer, and the theme setting (load, apply, persist,
-and Docs-iframe sync). No framework, no build step, no CDN —
-the file is served as-is at `/app.js` and references DOM ids defined in
-`index.html`.
+view navigation (Transcripts / Docs) and the header's navigation visibility
+toggle, fetch flow and result display, copy/download, the saved-transcripts
+list, summarization, the prompt-injection benchmark, the live log viewer, and
+the theme setting (load, apply, persist, and Docs-iframe sync). No framework,
+no build step, no CDN — the file is served as-is at `/app.js` and references
+DOM ids defined in `index.html`.
 
 ## Public surface
 
@@ -24,10 +24,11 @@ ids it requires from `index.html`: `url-input`, `fetch-form`, `fetch-btn`,
 `benchmark-reroll`, `difficulty-error`, `benchmark-models`,
 `benchmark-judge`, `benchmark-run`, `benchmark-spinner`, `benchmark-label`,
 `benchmark-results`, `benchmark-tally`, `benchmark-rows`, `log-panel`,
-`logs-toggle`, the header theme control `theme-picker`, the Docs iframe
-`docs-frame`, and the view-navigation elements `nav-transcripts`,
-`nav-docs`, `view-transcripts`, and `view-docs`. It also defines the
-`ERROR_MESSAGES` map (server error code
+`logs-toggle`, the header theme control `theme-picker`, the navigation
+visibility toggle `nav-toggle`, the Docs iframe `docs-frame`, and the
+view-navigation elements `app-nav`, `nav-transcripts`, `nav-docs`,
+`view-transcripts`, and `view-docs`. It also defines the `ERROR_MESSAGES` map
+(server error code
 → human message) for the eleven taxonomy codes plus `NOT_FOUND`; the
 dataset-pick errors (`INVALID_DIFFICULTY`, `DATASET_MISSING`) surface via
 `messageFor`'s server-message fallback into the `difficulty-error` status
@@ -47,6 +48,12 @@ line.
   fetched transcript, an in-flight summarization — survives a round trip
   through the Docs view. The selection is stored nowhere, so a reload always
   lands on the default Transcripts view.
+- **Nav visibility is a second, independent `hidden` toggle.** The
+  `nav-toggle` click handler flips `appNav.hidden`, swaps the button's label
+  ("Hide navigation" / "Show navigation"), and keeps `aria-expanded` in
+  sync; it touches no view section and no view state, so hiding the nav
+  leaves the active view intact. Like the view selection, the state lives
+  only in the DOM and a reload lands with the nav visible.
 - **The Docs view is display-only, except for the theme attribute.** The
   documentation is loaded by the iframe's `src`; the script never inserts
   docs markup into either document and otherwise only toggles the view's
@@ -277,6 +284,11 @@ Resolved from the archived change design docs:
   bootstrapping script — the stored value only arrives with the settings
   read; the control posts only `{"theme": ...}` and reverts select and
   palette on a failed write).
+- `add-nav-toggle` **D1–D4** (the handler beside the view-navigation section
+  toggles `appNav.hidden`, swaps the label, and syncs `aria-expanded`;
+  `hidden` is preferred over a class or inline `display` so the nav leaves
+  the accessibility tree and tab order; no persistence and no
+  settings-API involvement).
 
 ## Cross-links
 

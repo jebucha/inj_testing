@@ -39,12 +39,12 @@
 <h1><code>app/static/app.js</code> — the frontend script</h1>
 <h2>Purpose</h2>
 <p>The entire frontend behavior, in one vanilla-JS IIFE with <code>"use strict"</code>:
-view navigation (Transcripts / Docs), fetch flow and result display,
-copy/download, the saved-transcripts list, summarization, the prompt-injection
-benchmark, the live log viewer, and the theme setting (load, apply, persist,
-and Docs-iframe sync). No framework, no build step, no CDN —
-the file is served as-is at <code>/app.js</code> and references DOM ids defined in
-<code>index.html</code>.</p>
+view navigation (Transcripts / Docs) and the header's navigation visibility
+toggle, fetch flow and result display, copy/download, the saved-transcripts
+list, summarization, the prompt-injection benchmark, the live log viewer, and
+the theme setting (load, apply, persist, and Docs-iframe sync). No framework,
+no build step, no CDN — the file is served as-is at <code>/app.js</code> and references
+DOM ids defined in <code>index.html</code>.</p>
 <h2>Public surface</h2>
 <p>Nothing is exported (module-scoped IIFE). Its effective API is the set of DOM
 ids it requires from <code>index.html</code>: <code>url-input</code>, <code>fetch-form</code>, <code>fetch-btn</code>,
@@ -58,10 +58,11 @@ ids it requires from <code>index.html</code>: <code>url-input</code>, <code>fetc
 <code>benchmark-reroll</code>, <code>difficulty-error</code>, <code>benchmark-models</code>,
 <code>benchmark-judge</code>, <code>benchmark-run</code>, <code>benchmark-spinner</code>, <code>benchmark-label</code>,
 <code>benchmark-results</code>, <code>benchmark-tally</code>, <code>benchmark-rows</code>, <code>log-panel</code>,
-<code>logs-toggle</code>, the header theme control <code>theme-picker</code>, the Docs iframe
-<code>docs-frame</code>, and the view-navigation elements <code>nav-transcripts</code>,
-<code>nav-docs</code>, <code>view-transcripts</code>, and <code>view-docs</code>. It also defines the
-<code>ERROR_MESSAGES</code> map (server error code
+<code>logs-toggle</code>, the header theme control <code>theme-picker</code>, the navigation
+visibility toggle <code>nav-toggle</code>, the Docs iframe <code>docs-frame</code>, and the
+view-navigation elements <code>app-nav</code>, <code>nav-transcripts</code>, <code>nav-docs</code>,
+<code>view-transcripts</code>, and <code>view-docs</code>. It also defines the <code>ERROR_MESSAGES</code> map
+(server error code
 → human message) for the eleven taxonomy codes plus <code>NOT_FOUND</code>; the
 dataset-pick errors (<code>INVALID_DIFFICULTY</code>, <code>DATASET_MISSING</code>) surface via
 <code>messageFor</code>'s server-message fallback into the <code>difficulty-error</code> status
@@ -80,6 +81,12 @@ line.</p>
   fetched transcript, an in-flight summarization — survives a round trip
   through the Docs view. The selection is stored nowhere, so a reload always
   lands on the default Transcripts view.</li>
+<li><strong>Nav visibility is a second, independent <code>hidden</code> toggle.</strong> The
+  <code>nav-toggle</code> click handler flips <code>appNav.hidden</code>, swaps the button's label
+  ("Hide navigation" / "Show navigation"), and keeps <code>aria-expanded</code> in
+  sync; it touches no view section and no view state, so hiding the nav
+  leaves the active view intact. Like the view selection, the state lives
+  only in the DOM and a reload lands with the nav visible.</li>
 <li><strong>The Docs view is display-only, except for the theme attribute.</strong> The
   documentation is loaded by the iframe's <code>src</code>; the script never inserts
   docs markup into either document and otherwise only toggles the view's
@@ -305,6 +312,11 @@ for these codes).</p>
   bootstrapping script — the stored value only arrives with the settings
   read; the control posts only <code>{"theme": ...}</code> and reverts select and
   palette on a failed write).</li>
+<li><code>add-nav-toggle</code> <strong>D1–D4</strong> (the handler beside the view-navigation section
+  toggles <code>appNav.hidden</code>, swaps the label, and syncs <code>aria-expanded</code>;
+  <code>hidden</code> is preferred over a class or inline <code>display</code> so the nav leaves
+  the accessibility tree and tab order; no persistence and no
+  settings-API involvement).</li>
 </ul>
 <h2>Cross-links</h2>
 <ul>

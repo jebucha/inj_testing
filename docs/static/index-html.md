@@ -6,8 +6,8 @@ The entire web UI's markup: one page, no framework, no build step, no CDN.
 It defines the DOM contract that `app.js` consumes — every id the script
 reaches for — and the visible structure. The page is an application frame:
 an app header (the `inj-testing` brand, the theme select, the "Show logs"
-toggle, and the log viewer), a left-pane navigation with two items
-("Transcripts" and "Docs"),
+toggle, the navigation visibility toggle, and the log viewer), a left-pane
+navigation with two items ("Transcripts" and "Docs"),
 and a main pane holding two view sections. The Transcripts view
 (`#view-transcripts`) contains the entire original interface — the "YouTube
 Transcript" title and subtitle, the fetch form, the error banner, the result
@@ -47,15 +47,18 @@ The effective API is the id/class contract with `app.js`:
   `benchmark-rows` (the per-model result rows).
 - Log viewer: `logs-toggle`, `log-panel`.
 - Application frame and view navigation: `app-header`, `app-brand`,
-  `app-body`, `app-nav`, `nav-transcripts`, `nav-docs` (the two navigation
+  `app-body`, `app-nav` (the left-pane navigation; carries the id the header
+  toggle targets), `nav-transcripts`, `nav-docs` (the two navigation
   items; the active one carries `aria-current="page"` and the `active`
   class), `app-main`, `view-transcripts` (the Transcripts view section,
   default visible), `view-docs` (the Docs view section, `hidden` by
   default), `docs-toolbar`, `docs-open-new` (the open-in-new-window link),
   `docs-frame` (the iframe whose `src` is `/docs/`), and the header controls:
-  `app-header-actions` (the right-aligned control group) and `theme-picker`
+  `app-header-actions` (the right-aligned control group), `theme-picker`
   (the three-option theme select — `system`/`light`/`dark`, labeled
-  System/Light/Dark, defaulting to `system`).
+  System/Light/Dark, defaulting to `system`), and `nav-toggle` (the
+  "Hide navigation"/"Show navigation" button, with
+  `aria-controls="app-nav"` and a live `aria-expanded`).
 
 ## Invariants
 
@@ -68,9 +71,9 @@ The effective API is the id/class contract with `app.js`:
 - **The log panel is app-level, in the app header's second row** — not
   inside either view and not at the bottom of the page flow — so opening it
   never requires scrolling and it stays available in both views. The header
-  is a column of rows (brand + the actions group — theme select, toggle —
-  on the first row, panel on the second), with row gap providing the
-  spacing. The first row is allowed to wrap at narrow viewports
+  is a column of rows (brand + the actions group — theme select, log toggle,
+  nav toggle — on the first row, panel on the second), with row gap providing
+  the spacing. The first row is allowed to wrap at narrow viewports
   (`flex-wrap` in the stylesheet), but it must never overflow horizontally
   at 420px.
 - **The frame is header → body row of left nav + main pane.** The view
@@ -88,6 +91,13 @@ The effective API is the id/class contract with `app.js`:
   `hidden` attribute on the view sections plus the active marker on the nav
   items is the entire contract; nothing about the selected view is stored,
   so a reload always lands on the Transcripts view.
+- **Navigation visibility is a separate `hidden` toggle.** `#nav-toggle`
+  flips `hidden` on `#app-nav` and nothing else — the nav is a different
+  element from the view sections, so collapsing it never switches or hides
+  a view. The label starts as "Hide navigation" and swaps to "Show
+  navigation" while hidden, and `aria-expanded` mirrors the state. Like the
+  view selection, the visibility is stored nowhere: a reload lands with the
+  nav visible.
 - **Accessibility is structural, not script-added:** `role="alert"` on the
   error banner, `aria-label`s on the input, panels, and provider picker,
   `tabindex="0"` on the scrollable `<pre>` panels, `type="button"` on
@@ -154,6 +164,12 @@ Resolved from the archived change design docs:
   (System/Light/Dark, defaulting to `system`) in the header's actions group
   beside the log toggle, with the row wrapping (never overflowing) at
   narrow viewports.
+- `add-nav-toggle` **D1–D4** — the `#nav-toggle` button in the actions group
+  (beside the theme select and log toggle) hides/reshows `#app-nav` via the
+  `hidden` attribute (the global `[hidden]` rule beats `.app-nav`'s
+  `display: flex`), swaps its label between "Hide navigation" and "Show
+  navigation", carries `aria-controls`/`aria-expanded`, and persists
+  nothing (the nav is visible on every load).
 
 ## Cross-links
 

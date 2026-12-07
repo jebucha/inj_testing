@@ -1761,6 +1761,8 @@
   var navDocs = document.getElementById("nav-docs");
   var viewTranscripts = document.getElementById("view-transcripts");
   var viewDocs = document.getElementById("view-docs");
+  var appNav = document.getElementById("app-nav");
+  var navToggle = document.getElementById("nav-toggle");
 
   function showView(viewEl, navEl) {
     var otherView = viewEl === viewTranscripts ? viewDocs : viewTranscripts;
@@ -1779,6 +1781,17 @@
 
   navDocs.addEventListener("click", function () {
     showView(viewDocs, navDocs);
+  });
+
+  // The header's nav-visibility toggle (add-nav-toggle D1–D3): `hidden` on
+  // the nav element — the global [hidden] rule beats .app-nav's display:
+  // flex — plus the logs-toggle label swap and an aria-expanded sync. The
+  // state lives only in the DOM (design D4): a reload lands with the nav
+  // visible, like the view selection and the log panel.
+  navToggle.addEventListener("click", function () {
+    appNav.hidden = !appNav.hidden;
+    navToggle.textContent = appNav.hidden ? "Show navigation" : "Hide navigation";
+    navToggle.setAttribute("aria-expanded", appNav.hidden ? "false" : "true");
   });
 
   // Load once on page load. There is no automatic polling (design decision 6).
